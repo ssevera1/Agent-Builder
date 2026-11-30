@@ -386,10 +386,19 @@ export class OpenAIClient extends BaseClient {
   }
 
   private convertTools(tools: ToolDefinition[]): ChatTool[] {
-    return tools.map((tool) => {
+    return tools.map((tool, index) => {
+      const label = tool.name || `at index ${index}`;
       if (!tool.name || !tool.description) {
         throw new ProviderError(
-          `Tool definition missing required fields: name or description`,
+          `Tool definition ${label} missing required fields: name or description`,
+          'invalid_request',
+          400,
+          false,
+        );
+      }
+      if (!tool.parameters || typeof tool.parameters.type !== 'string') {
+        throw new ProviderError(
+          `Tool definition "${tool.name}" missing required field: parameters.type`,
           'invalid_request',
           400,
           false,
@@ -461,13 +470,6 @@ export class OpenAIClient extends BaseClient {
   }
 
   private isValidStreamChunk(chunk: unknown): chunk is OpenAI.ChatCompletionChunk {
-    if (!chunk || typeof chunk !== 'object') {
-      return false;
-    }
-    const typedChunk = chunk as Record<string, unknown>;
-    if (!Array.isArray(typedChunk.choices)) {
-      return false;
-    }
-    return true;
+    return !!chunk && typeof chunk === 'object';
   }
 }

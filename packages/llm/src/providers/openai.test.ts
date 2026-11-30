@@ -31,9 +31,12 @@ const REQUEST: LLMRequest = {
   messages: [{ role: 'user', content: 'hi' }],
 };
 
-async function collect(chunks: unknown[]): Promise<LLMStreamChunk[]> {
+async function collect(
+  chunks: unknown[],
+  request: LLMRequest = REQUEST,
+): Promise<LLMStreamChunk[]> {
   const result: LLMStreamChunk[] = [];
-  for await (const chunk of new TestOpenAIClient(chunks).run(REQUEST)) {
+  for await (const chunk of new TestOpenAIClient(chunks).run(request)) {
     result.push(chunk);
   }
   return result;
@@ -74,5 +77,18 @@ describe('OpenAIClient stream loop', () => {
     const chunks = await collect([null, undefined]);
 
     expect(chunks).toEqual([]);
+  });
+});
+
+describe('OpenAIClient convertTools validation', () => {
+  it('throws a ProviderError instead of a raw TypeError when a tool is missing parameters', async () => {
+    const request = {
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [{ name: 'search', description: 'Search the web' }],
+    } as unknown as LLMRequest;
+
+    await expect(collect([], request)).rejects.toMatchObject({
+      message: expect.stringContaining('parameters.type'),
+    });
   });
 });
