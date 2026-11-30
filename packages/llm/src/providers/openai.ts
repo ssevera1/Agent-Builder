@@ -386,18 +386,28 @@ export class OpenAIClient extends BaseClient {
   }
 
   private convertTools(tools: ToolDefinition[]): ChatTool[] {
-    return tools.map((tool) => ({
-      type: 'function' as const,
-      function: {
-        name: tool.name,
-        description: tool.description,
-        parameters: {
-          type: tool.parameters.type,
-          properties: tool.parameters.properties ?? {},
-          required: tool.parameters.required ?? [],
+    return tools.map((tool) => {
+      if (!tool.name || !tool.description) {
+        throw new ProviderError(
+          `Tool definition missing required fields: name or description`,
+          'invalid_request',
+          400,
+          false,
+        );
+      }
+      return {
+        type: 'function' as const,
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: {
+            type: tool.parameters.type,
+            properties: tool.parameters.properties ?? {},
+            required: tool.parameters.required ?? [],
+          },
         },
-      },
-    }));
+      };
+    });
   }
 
   private convertToolChoice(
@@ -408,6 +418,14 @@ export class OpenAIClient extends BaseClient {
     if (choice === 'none') return 'none';
     if (choice === 'required') return 'required';
     if (typeof choice === 'object' && 'name' in choice) {
+      if (!choice.name) {
+        throw new ProviderError(
+          'Tool choice name is required',
+          'invalid_request',
+          400,
+          false,
+        );
+      }
       return { type: 'function', function: { name: choice.name } };
     }
     return undefined;
@@ -443,6 +461,13 @@ export class OpenAIClient extends BaseClient {
   }
 
   private isValidStreamChunk(chunk: unknown): chunk is OpenAI.ChatCompletionChunk {
-    return !!chunk && typeof chunk === 'object';
+    if (!chunk || typeof chunk !== 'object') {
+      return false;
+    }
+    const typedChunk = chunk as Record<string, unknown>;
+    if (!Array.isArray(typedChunk.choices)) {
+      return false;
+    }
+    return true;
   }
 }
