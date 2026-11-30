@@ -386,18 +386,37 @@ export class OpenAIClient extends BaseClient {
   }
 
   private convertTools(tools: ToolDefinition[]): ChatTool[] {
-    return tools.map((tool) => ({
-      type: 'function' as const,
-      function: {
-        name: tool.name,
-        description: tool.description,
-        parameters: {
-          type: tool.parameters.type,
-          properties: tool.parameters.properties ?? {},
-          required: tool.parameters.required ?? [],
+    return tools.map((tool, index) => {
+      const label = tool.name || `at index ${index}`;
+      if (!tool.name || !tool.description) {
+        throw new ProviderError(
+          `Tool definition ${label} missing required fields: name or description`,
+          'invalid_request',
+          400,
+          false,
+        );
+      }
+      if (!tool.parameters || typeof tool.parameters.type !== 'string') {
+        throw new ProviderError(
+          `Tool definition "${tool.name}" missing required field: parameters.type`,
+          'invalid_request',
+          400,
+          false,
+        );
+      }
+      return {
+        type: 'function' as const,
+        function: {
+          name: tool.name,
+          description: tool.description,
+          parameters: {
+            type: tool.parameters.type,
+            properties: tool.parameters.properties ?? {},
+            required: tool.parameters.required ?? [],
+          },
         },
-      },
-    }));
+      };
+    });
   }
 
   private convertToolChoice(
@@ -408,6 +427,14 @@ export class OpenAIClient extends BaseClient {
     if (choice === 'none') return 'none';
     if (choice === 'required') return 'required';
     if (typeof choice === 'object' && 'name' in choice) {
+      if (!choice.name) {
+        throw new ProviderError(
+          'Tool choice name is required',
+          'invalid_request',
+          400,
+          false,
+        );
+      }
       return { type: 'function', function: { name: choice.name } };
     }
     return undefined;
