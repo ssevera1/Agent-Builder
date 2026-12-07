@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { LLMRequest, LLMStreamChunk } from '@agentbuilder/core';
+import type {
+  LLMRequest,
+  LLMStreamChunk,
+  LLMToolDefinition as ToolDefinition,
+} from '@agentbuilder/core';
 import { ProviderError } from '../base-client.js';
 import { AnthropicClient } from './anthropic.js';
 
@@ -136,6 +140,56 @@ describe('AnthropicClient stream loop', () => {
       toolCall: { id: 'tu_1', name: 'search', arguments: '{"q":"x"}' },
     });
     expect(chunks.at(-1)).toEqual({ type: 'done', finishReason: 'tool_use' });
+  });
+});
+
+describe('AnthropicClient convertTools', () => {
+  const toolRequest = (tool: ToolDefinition): LLMRequest => ({
+    ...REQUEST,
+    tools: [tool],
+  });
+
+  async function drain(
+    events: unknown[],
+    tool: ToolDefinition,
+  ): Promise<LLMStreamChunk[]> {
+    const chunks: LLMStreamChunk[] = [];
+    for await (const chunk of new TestAnthropicClient(events).run(
+      toolRequest(tool),
+    )) {
+      chunks.push(chunk);
+    }
+    return chunks;
+  }
+
+  it('throws a ProviderError when a tool has no parameters', async () => {
+    const tool = {
+      name: 'search',
+      description: 'search',
+    } as unknown as ToolDefinition;
+
+    await expect(drain([], tool)).rejects.toThrow(ProviderError);
+  });
+
+  it('throws a ProviderError when tool.parameters is an array', async () => {
+    const tool = {
+      name: 'search',
+      description: 'search',
+      parameters: [],
+    } as unknown as ToolDefinition;
+
+    await expect(drain([], tool)).rejects.toThrow(ProviderError);
+  });
+
+  it('converts a well-formed tool definition without throwing', async () => {
+    const tool: ToolDefinition = {
+      name: 'search',
+      description: 'search',
+      parameters: { type: 'object', properties: {}, required: [] },
+    };
+
+    const chunks = await drain([messageStart(), messageDelta(null)], tool);
+    expect(chunks.some((c) => c.type === 'error')).toBe(false);
   });
 });
 
