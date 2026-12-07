@@ -364,7 +364,11 @@ export class AnthropicClient extends BaseClient {
 
   private convertTools(tools: ToolDefinition[]): AnthropicTool[] {
     return tools.map((tool) => {
-      if (!tool.parameters || typeof tool.parameters !== 'object') {
+      if (
+        !tool.parameters ||
+        typeof tool.parameters !== 'object' ||
+        Array.isArray(tool.parameters)
+      ) {
         throw new ProviderError(
           `Tool "${tool.name}" has missing or malformed parameters`,
           'invalid_request',
