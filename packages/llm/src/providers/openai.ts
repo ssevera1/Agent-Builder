@@ -125,17 +125,13 @@ export class OpenAIClient extends BaseClient {
       if (choice) {
         const delta = choice.delta;
 
-        if (!delta) {
-          continue;
-        }
-
         // Text content
-        if (delta.content) {
+        if (delta?.content) {
           yield { type: 'text', text: delta.content };
         }
 
         // Tool calls
-        if (delta.tool_calls) {
+        if (Array.isArray(delta?.tool_calls)) {
           for (const tc of delta.tool_calls) {
             const idx = tc.index;
             if (idx === undefined || idx === null) {

@@ -75,4 +75,52 @@ describe('OpenAIClient stream loop', () => {
 
     expect(chunks).toEqual([]);
   });
+
+  it('emits done for a terminal chunk with a nullish delta', async () => {
+    const chunks = await collect([
+      { choices: [{ index: 0, finish_reason: 'stop' }] },
+    ]);
+
+    expect(chunks).toContainEqual({ type: 'done', finishReason: 'stop' });
+  });
+
+  it('flushes an accumulated tool call when the terminal chunk has a null delta', async () => {
+    const chunks = await collect([
+      {
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                { index: 0, id: 'call_1', function: { name: 'foo', arguments: '{}' } },
+              ],
+            },
+            finish_reason: null,
+          },
+        ],
+      },
+      { choices: [{ index: 0, delta: null, finish_reason: 'tool_calls' }] },
+    ]);
+
+    expect(chunks).toContainEqual({
+      type: 'tool_call',
+      toolCall: { id: 'call_1', name: 'foo', arguments: '{}' },
+    });
+    expect(chunks).toContainEqual({ type: 'done', finishReason: 'tool_use' });
+  });
+
+  it('emits both done and usage when the final chunk has a null delta and usage', async () => {
+    const chunks = await collect([
+      {
+        choices: [{ index: 0, delta: null, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+      },
+    ]);
+
+    expect(chunks).toContainEqual({ type: 'done', finishReason: 'stop' });
+    expect(chunks).toContainEqual({
+      type: 'usage',
+      usage: { inputTokens: 3, outputTokens: 1, totalTokens: 4 },
+    });
+  });
 });
