@@ -131,7 +131,7 @@ export class OpenAIClient extends BaseClient {
         }
 
         // Tool calls
-        if (delta?.tool_calls) {
+        if (Array.isArray(delta?.tool_calls)) {
           for (const tc of delta.tool_calls) {
             const idx = tc.index;
             if (idx === undefined || idx === null) {
