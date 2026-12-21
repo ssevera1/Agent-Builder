@@ -6,8 +6,15 @@ class TestClient extends BaseClient {
   readonly providerId = 'test';
   readonly modelId = 'test-model';
 
-  constructor(private readonly availability: () => Promise<ProviderError | undefined>) {
+  constructor(
+    private readonly availability: () => Promise<ProviderError | undefined>,
+    private readonly apiKey: () => ProviderError | undefined = () => undefined,
+  ) {
     super({ retry: { maxRetries: 0 } });
+  }
+
+  protected validateApiKey(): ProviderError | undefined {
+    return this.apiKey();
   }
 
   protected checkModelAvailability(): Promise<ProviderError | undefined> {
@@ -84,5 +91,52 @@ describe('BaseClient.complete availability check', () => {
       { type: 'error', error: { code: 'auth', message: 'invalid key' } },
       { type: 'done', finishReason: 'error' },
     ]);
+  });
+});
+
+describe('BaseClient.complete API key validation', () => {
+  it('emits an error chunk when validateApiKey returns a ProviderError', async () => {
+    const client = new TestClient(
+      async () => undefined,
+      () => new ProviderError('missing key', 'auth', 401, false),
+    );
+
+    const chunks = await collect(client);
+
+    expect(chunks).toEqual([
+      { type: 'error', error: { code: 'auth', message: 'missing key' } },
+      { type: 'done', finishReason: 'error' },
+    ]);
+  });
+
+  it('emits an error chunk instead of throwing when validateApiKey throws', async () => {
+    const client = new TestClient(
+      async () => undefined,
+      () => {
+        throw new ProviderError('invalid key', 'auth', 401, false);
+      },
+    );
+
+    const chunks = await collect(client);
+
+    expect(chunks).toEqual([
+      { type: 'error', error: { code: 'auth', message: 'invalid key' } },
+      { type: 'done', finishReason: 'error' },
+    ]);
+  });
+
+  it('does not reach checkModelAvailability when the API key is invalid', async () => {
+    let availabilityCalled = false;
+    const client = new TestClient(
+      async () => {
+        availabilityCalled = true;
+        return undefined;
+      },
+      () => new ProviderError('missing key', 'auth', 401, false),
+    );
+
+    await collect(client);
+
+    expect(availabilityCalled).toBe(false);
   });
 });

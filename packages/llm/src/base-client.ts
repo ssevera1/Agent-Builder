@@ -91,7 +91,12 @@ export abstract class BaseClient implements LLMClient {
     }
 
     // Validate API key existence and format before making requests
-    const apiKeyError = this.validateApiKey();
+    let apiKeyError: ProviderError | undefined;
+    try {
+      apiKeyError = this.validateApiKey();
+    } catch (err) {
+      apiKeyError = this.classifyError(err);
+    }
     if (apiKeyError) {
       yield {
         type: 'error' as const,
