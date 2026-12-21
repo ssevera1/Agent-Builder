@@ -90,6 +90,22 @@ export abstract class BaseClient implements LLMClient {
       return;
     }
 
+    // Validate API key existence and format before making requests
+    let apiKeyError: ProviderError | undefined;
+    try {
+      apiKeyError = this.validateApiKey();
+    } catch (err) {
+      apiKeyError = this.classifyError(err);
+    }
+    if (apiKeyError) {
+      yield {
+        type: 'error' as const,
+        error: { code: apiKeyError.code, message: apiKeyError.message },
+      };
+      yield { type: 'done' as const, finishReason: 'error' as const };
+      return;
+    }
+
     // Runs once, outside the retry loop below: an unavailable model or bad
     // credential isn't something a retry will fix, so this error is always
     // terminal regardless of its own `retryable` field.
@@ -182,6 +198,15 @@ export abstract class BaseClient implements LLMClient {
   protected abstract _rawCountTokens(text: string): Promise<number>;
 
   protected abstract _rawListModels(): Promise<ModelInfo[]>;
+
+  /**
+   * Validate that the API key exists and has valid format.
+   * Returns a ProviderError if validation fails, otherwise returns undefined.
+   * Subclasses should override to implement provider-specific validation.
+   */
+  protected validateApiKey(): ProviderError | undefined {
+    return undefined;
+  }
 
   /**
    * Check if the model is available and credentials are valid.

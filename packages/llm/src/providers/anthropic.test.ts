@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   LLMRequest,
   LLMStreamChunk,
@@ -190,6 +190,32 @@ describe('AnthropicClient convertTools', () => {
 
     const chunks = await drain([messageStart(), messageDelta(null)], tool);
     expect(chunks.some((c) => c.type === 'error')).toBe(false);
+  });
+});
+
+describe('AnthropicClient API key validation', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('reports an auth error instead of calling the SDK when no key is configured', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    const client = new AnthropicClient('claude-sonnet-5', {});
+    const chunks: LLMStreamChunk[] = [];
+    for await (const chunk of client.complete(REQUEST)) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toEqual([
+      {
+        type: 'error',
+        error: {
+          code: 'auth',
+          message: expect.stringContaining('Anthropic API key is required'),
+        },
+      },
+      { type: 'done', finishReason: 'error' },
+    ]);
   });
 });
 

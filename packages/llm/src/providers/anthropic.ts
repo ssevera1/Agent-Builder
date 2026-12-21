@@ -49,6 +49,21 @@ export class AnthropicClient extends BaseClient {
     );
   }
 
+  // Unlike cohere/google/mistral, the Anthropic SDK doesn't throw at
+  // construction when the key is missing, so this is the one provider that
+  // needs the hook to catch it early with a clear, typed error.
+  protected validateApiKey(): ProviderError | undefined {
+    if (!this.client.apiKey) {
+      return new ProviderError(
+        'Anthropic API key is required. Set ANTHROPIC_API_KEY environment variable or pass apiKey option.',
+        'auth',
+        undefined,
+        false,
+      );
+    }
+    return undefined;
+  }
+
   supportsToolUse(): boolean {
     return this.getModelInfo().supportsToolUse;
   }
