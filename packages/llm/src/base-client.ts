@@ -120,9 +120,17 @@ export abstract class BaseClient implements LLMClient {
         );
 
         for await (const chunk of stream) {
-          if (!chunk) {
+          if (!chunk || typeof chunk !== 'object') {
             throw new ProviderError(
-              'Received null or undefined chunk from model',
+              'Received null, undefined, or non-object chunk from model',
+              'invalid_response',
+              undefined,
+              false,
+            );
+          }
+          if (!('type' in chunk)) {
+            throw new ProviderError(
+              'Chunk missing required type field',
               'invalid_response',
               undefined,
               false,
